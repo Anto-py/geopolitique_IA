@@ -271,6 +271,8 @@
             border: 3px solid var(--teal);
             box-shadow: var(--shadow);
         }
+        /* Fond OpenStreetMap adouci, pour laisser ressortir les pays coloriés. */
+        .fond-carte { filter: grayscale(0.85) sepia(0.2) brightness(1.08) contrast(0.85); }
         /* La colonne de gauche est plus haute que la carte : on la fait suivre au défilement
            pour qu'un clic dans les listes reste toujours visible sur la carte. */
         .map-wrapper {
@@ -975,9 +977,11 @@
 
     const map = L.map('map', { center: [25, 10], zoom: 2.3, minZoom: 2, zoomControl: false });
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-        attribution: '&copy; CartoDB',
-        subdomains: 'abcd'
+    // OpenStreetMap : sans clé, mais l'attribution est obligatoire.
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        maxZoom: 19,
+        className: 'fond-carte'
     }).addTo(map);
 
     fetch('https://raw.githubusercontent.com/datasets/geo-boundaries-world-110m/master/countries.geojson')
