@@ -11,6 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
     <style>
         :root {
             --teal:   #127676;
@@ -984,9 +985,34 @@
         className: 'fond-carte'
     }).addTo(map);
 
-    fetch('https://raw.githubusercontent.com/datasets/geo-boundaries-world-110m/master/countries.geojson')
+    // Un contour qui franchit le 180e méridien (Russie, Fidji) saute de 180 à -180 :
+    // on prolonge la longitude, sinon Leaflet trace un trait en travers de la carte.
+    function deroulerAnneau(anneau) {
+        let decalage = 0;
+        const deroule = anneau.map(([lng, lat], i) => {
+            if (i > 0) {
+                const ecart = lng - anneau[i - 1][0];
+                if (ecart > 180) decalage -= 360;
+                else if (ecart < -180) decalage += 360;
+            }
+            return [lng + decalage, lat];
+        });
+        // Déroulé vers l'ouest, il sortirait de la carte : on le ramène à l'est.
+        const sortALOuest = deroule.some(([lng]) => lng < -180.001);
+        return sortALOuest ? deroule.map(([lng, lat]) => [lng + 360, lat]) : deroule;
+    }
+
+    // Tracé Natural Earth au 1:10 millions : plus grossier, il s'écarte des frontières du fond de carte.
+    fetch('https://unpkg.com/world-atlas@2.0.2/countries-10m.json')
         .then(res => res.json())
-        .then(data => {
+        .then(monde => {
+            const data = topojson.feature(monde, monde.objects.countries);
+            // L'Antarctique entoure le pôle et ne se déroule pas ; le fond de carte le montre déjà.
+            data.features = data.features.filter(f => f.properties.name !== "Antarctica");
+            data.features.forEach(({ geometry: g }) => {
+                if (g.type === "Polygon") g.coordinates = g.coordinates.map(deroulerAnneau);
+                else if (g.type === "MultiPolygon") g.coordinates = g.coordinates.map(p => p.map(deroulerAnneau));
+            });
             L.geoJSON(data, {
                 style: function(feature) {
                     const name = feature.properties.name;
